@@ -1,93 +1,103 @@
 # opencode-agent-metrics
 
-[![npm version](https://img.shields.io/npm/v/opencode-agent-metrics.svg)](https://www.npmjs.com/package/opencode-agent-metrics)
-[![CI](https://github.com/LynnGuo666/opencode-agent-metrics/actions/workflows/ci.yml/badge.svg)](https://github.com/LynnGuo666/opencode-agent-metrics/actions/workflows/ci.yml)
-[![License](https://img.shields.io/npm/l/opencode-agent-metrics.svg)](./LICENSE)
+Session observability HUD for OpenCode Desktop: keeps session duration, generation speed, cache hit rate, token usage, and SubAgent activity visible above the composer.
 
-> Session observability HUD for OpenCode Desktop.
+> Psychoscript GUI port of [LynnGuo666/opencode-agent-metrics](https://github.com/LynnGuo666/opencode-agent-metrics) for OpenCode Desktop 2.6+.
 
-`opencode-agent-metrics` is an **Agent Runtime Observability** plugin. It keeps latency, throughput, cache efficiency, token usage, and SubAgent activity visible above the composer, so you can understand how a session is running without leaving the conversation.
+The plugin adds three compact composer pills:
 
-The plugin adds three compact composer pills for:
+- **Session duration** — cumulative run time, split into main Agent, SubAgent, and current turn
+- **Generation speed** — cumulative and current-turn tok/s
+- **Cache hit rate** — `cache.read / (input + cache.read + cache.write)`, one decimal
 
-- Session duration
-- Generation speed
-- Cache hit rate
+Click a pill to open a detail popover with:
 
-The pills sit in the status row above the composer, near the model and reasoning controls. Each pill opens its own concise detail menu.
+- cumulative time, current-turn time, main Agent time, SubAgent time/count, compaction count
+- cumulative/current-turn speed, generated/output/reasoning/total tokens, model calls
+- cache hit rate, cache read/write, fresh input, total input, miss rate, read share, average input per call
+
+## Compatibility
+
+- Requires OpenCode Desktop **2.6.0 or newer** (Psychoscript GUI plugin runtime).
+- Does not work on OpenCode Desktop 2.5.x and older. Upstream `1.0.x` uses the legacy
+  Electron `.cjs` GUI bundle removed in 2.6.
+- Desktop only.
 
 ## Install
 
-Requires OpenCode Desktop V2.4.2 or newer.
-
 ```sh
-opencode plugin add opencode-agent-metrics
+opencode plugin add github:linken748/opencode-agent-metrics
 ```
 
-Or add it to your global `opencode.jsonc`:
+Or add a local folder to the `plugins` list in `~/.config/opencode/opencode.json(c)`:
 
 ```jsonc
 {
-  "$schema": "https://opencode.ai/config.json",
-  "plugins": ["opencode-agent-metrics"]
+  "plugins": ["D:/project/misc/opencode-agent-metrics"]
 }
 ```
 
-You can also install directly from GitHub:
+OpenCode loads `./gui-experimental` from `package.json`, which resolves to
+`./gui/plugin.toml`.
 
-```sh
-opencode plugin add github:LynnGuo666/opencode-agent-metrics
-```
+## Usage
 
-## Features
+Open a session that already has at least one completed step. The first time the
+session is shown, the plugin exports full server-side history (including messages
+removed by compaction) for the session and its subagents. While that read runs,
+a `读取历史中…` pill is shown.
 
-- Cumulative session duration, split into main Agent, SubAgent, and current-turn time
-- Cumulative and current-turn generation speed
-- Cumulative cache hit rate with one decimal place
-- Compact `K` / `M` / `B` token formatting
-- SubAgent count and duration
-- Compaction count
-- Full server-side history loading, including messages removed by compaction
-- Loading percentage while history is being read
-- Native icons, running-state colors, and subtle animations
-- No Emoji UI
+- While a turn is running, duration and speed show the current-turn value first
+  with the cumulative value in parentheses:
+  `12.4s (1m 03s)`, `86 tok/s (72 tok/s)`.
+- The duration and speed icons turn orange while the session is running.
+- Cache hit rate is green at ≥90%, amber at ≥50%, red below that.
 
-While a session is running, duration and speed show the current-turn value first, with the cumulative value in parentheses:
+## Mapping to Psychoscript APIs
 
-```text
-12.4s (1m 03s)
-~86 tok/s (72 tok/s)
-```
+The original `@opencode/plugin/gui` entrypoints were replaced with:
 
-The duration and speed icons turn orange while any session in the family is running.
+| Legacy | Psychoscript |
+| --- | --- |
+| `Plugin.define({ setup })` | `plugin.defineWindow((ctx) => ...)` |
+| `ctx.add(ComposerPill, spec)` | `ctx.AddComposerPill(spec)` |
+| `ctx.servers.list()` / `server.data.on(...)` | `Sessions.List` / `Server.OnEvent("session.", { allServers: true })` |
+| `server.client.experimental.session.export(...)` | `Server.RequestAsync("GET", "/api/experimental/session/<id>/export?sanitize=false", ...)` |
+| `createSignal` / `createKeyed` | `ctx.CreateSignal()` / `task.spawn` |
 
-## Metric definitions
+## Known limits
 
-- **Duration**: `main Agent completed time + SubAgent completed time + current turn time`
-- **Speed**: `(output + reasoning tokens) / streaming time`. Live estimates are suppressed for very short samples (under 200 estimated tokens or 500 ms) to avoid unstable values; the exact speed appears when the step ends.
-- **Cache hit rate**: `cache.read / (input + cache.read + cache.write)`
-- **Total tokens**: `input + output + reasoning + cache.read + cache.write`
-
-Historical duration before the plugin loaded is estimated from Assistant message timestamps. New executions are measured from live OpenCode events. The plugin merges both sources without double counting.
-
-Completed compaction usage is included in token and cost totals, but is excluded from streaming-speed calculations because compaction messages do not expose streaming timing.
+- The upstream streaming estimate read the partial assistant message text to
+  estimate tokens before a step ended. The Psychoscript port does not inspect
+  partial message text, so while a step is streaming the current-turn speed
+  shows `—` until the step completes and exact token usage arrives; cumulative
+  speed and the detail rows still show completed values.
+- Full history loading uses the server export endpoint, so very large sessions
+  take proportionally longer on first open. First load can show the loading pill
+  for a few seconds.
+- Row labels are kept in Chinese from the upstream plugin.
 
 ## Development
 
 ```sh
 npm install
-npm run typecheck
-npm test
-npm run build
+npm test          # node --test tests/*.test.js
+npm run typecheck # tsc -p gui/tsconfig.json --noEmit
 ```
 
-`npm test` builds the self-contained `gui-experimental.cjs` bundle, tests the metric reducers, and evaluates the bundle with a mocked Desktop host.
+Layout:
 
-For live GUI rebuilds:
-
-```sh
-npm run watch
+```text
+gui/
+  plugin.toml  manifest (contract 1.0, window half)
+  init.js      window half: event tracking, history loading, composer pills
+  metrics.js   pure metric reducers/formatters (compiled CJS from upstream metrics.ts)
 ```
+
+## Credits
+
+Original plugin by [LynnGuo666](https://github.com/LynnGuo666).
+Fork and Psychoscript port maintained by [linken748](https://github.com/linken748).
 
 ## License
 

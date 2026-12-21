@@ -1,0 +1,10 @@
+#:schema ../node_modules/@opencode/plugin/gui-experimental/plugin.schema.json
+id = "agent-metrics"
+name = "Agent Metrics"
+version = "1.1.0"
+contract = "1.0"
+description = "Session duration, generation speed and cache hit rate pills above the composer"
+entry = "init.js"
+license = "MIT"
+authors = ["LynnGuo666", "linken748"]
+homepage = "https://github.com/linken748/opencode-agent-metrics"

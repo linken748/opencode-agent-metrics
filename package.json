@@ -1,16 +1,15 @@
 {
   "name": "opencode-agent-metrics",
-  "version": "1.0.1",
-  "description": "OpenCode Desktop plugin for session duration, generation speed, cache hit rate, token usage, and SubAgent metrics.",
-  "type": "module",
+  "version": "1.1.0",
+  "description": "OpenCode Desktop Psychoscript plugin for session duration, generation speed, cache hit rate, token usage, and SubAgent metrics.",
   "license": "MIT",
-  "homepage": "https://github.com/LynnGuo666/opencode-agent-metrics#readme",
+  "homepage": "https://github.com/linken748/opencode-agent-metrics#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/LynnGuo666/opencode-agent-metrics.git"
+    "url": "git+https://github.com/linken748/opencode-agent-metrics.git"
   },
   "bugs": {
-    "url": "https://github.com/LynnGuo666/opencode-agent-metrics/issues"
+    "url": "https://github.com/linken748/opencode-agent-metrics/issues"
   },
   "keywords": [
     "opencode",
@@ -19,40 +18,24 @@
     "metrics",
     "tokens",
     "cache",
-    "subagent"
+    "subagent",
+    "psychoscript"
   ],
   "exports": {
-    ".": "./index.ts",
-    "./gui-experimental": "./gui-experimental.cjs"
+    "./gui-experimental": "./gui/plugin.toml",
+    "./package.json": "./package.json"
   },
   "files": [
-    "index.ts",
-    "src",
-    "gui-experimental.cjs",
+    "gui",
     "README.md",
     "LICENSE"
   ],
   "scripts": {
-    "build": "vite build",
-    "watch": "vite build --watch",
-    "typecheck": "tsc --noEmit",
-    "test": "npm run build && node --test",
-    "prepack": "npm run build"
-  },
-  "engines": {
-    "node": ">=20"
-  },
-  "publishConfig": {
-    "access": "public"
-  },
-  "dependencies": {
-    "@opencode/plugin": ">=2.4.2 <3"
+    "test": "node --test tests/*.test.js",
+    "typecheck": "tsc -p gui/tsconfig.json --noEmit"
   },
   "devDependencies": {
-    "@types/node": "^24.0.0",
-    "solid-js": "^1.9.0",
-    "typescript": "^5.9.3",
-    "vite": "^7.0.0",
-    "vite-plugin-solid": "^2.11.0"
+    "@opencode/plugin": "2.6.6",
+    "typescript": "^5.9.3"
   }
 }
